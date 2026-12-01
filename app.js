@@ -97,8 +97,8 @@ function home(){
       <p style="margin:0 0 12px">Alright, this will turn into a wild manifesto if I expand any further on that last point. So I'm going to wrap it up with this: You might be stressed about admitting your loneliness or asking for help with it (I get it). But try to really picture how many thousands of other people, from all ages and backgrounds, are also dealing with loneliness in Pittsburgh right now. Can they overcome it on their own? If not, who's going to help them?</p>
       <p style="margin:0 0 12px">Maybe it's you.</p>
       <p style="margin:0 0 12px">And maybe the first step you take towards helping one of them is having the courage to ask for a little help yourself today.</p>
-      <p style="margin:0 0 12px">If you want to support the site, please check out the links below.</p>
-      <p class="center" style="margin:0"><a data-tap="text_volunteer" href="${SITE.phone ? sms("Hi Mick, I'd like to volunteer with LMJY.") : "/"}">Volunteer</a> &nbsp;|&nbsp; <a href="${SITE.support ? esc(SITE.support) : "/support/"}">Support this site</a></p>
+      <p class="center" style="margin:18px 0 0"><a class="btn" data-tap="text_lets_get_coffee_mick" href="${sms("Hi, I saw the Let Me Join You site. Want to grab coffee sometime?")}">Let's get coffee</a></p>
+      <p class="center muted small" style="margin:12px 0 0">Or just text ${esc(PHONE_SHOWN)}.</p>
     </section>`;
 }
 
@@ -287,6 +287,9 @@ function privacy(){
 
 // Count taps on the text-message links in Google Analytics: which link
 // (the event's name) and its words. Nothing about the person or the message.
+// Footer links: Volunteer opens a text to Mick, Support goes to the support page (or SUPPORT_URL).
+{ const v = document.getElementById("ft-vol"); if (v && SITE.phone) v.href = sms("Hi Mick, I'd like to volunteer with LMJY.");
+  const u = document.getElementById("ft-sup"); if (u && SITE.support) u.href = SITE.support; }
 document.addEventListener("click", ev => {
   const a = ev.target.closest && ev.target.closest("a[data-tap]");
   if (!a || !a.href.startsWith("sms:") || typeof gtag !== "function") return;
