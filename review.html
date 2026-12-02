@@ -79,11 +79,8 @@ details>summary{cursor:pointer}
 <main id="main"><p class="center">Loading…</p></main>
 </div>
 <div class="bar" id="bar" hidden><div class="in"><div class="msg err" id="msg" hidden></div><span id="barText"></span><span><button id="saveBtn">Save and publish</button></span></div></div>
-<!--EMBED-->
 <script>
 "use strict";
-// Where the review data lives and where answers go. The page reads and writes
-// with a GitHub token Mick pastes once; it is kept only in this browser.
 const REPO = "signallo/letmejoinyou", BRANCH = "data", WORKFLOW = "rebuild.yml";
 const API = `https://api.github.com/repos/${REPO}`;
 const main = document.getElementById("main");
@@ -101,13 +98,12 @@ const tmShow = t => !t ? "" : (t === "none" ? "none" : t.replace(/^0/,"").replac
 const FLAG_NAMES = {venue:"Venue", title:"Title", event_type:"Kind", audience:"For", date_start:"Date",
   date_end:"Ends", dates:"Dates", start_time:"Starts", end_time:"Ends at", category:"Category"};
 
-let R = null;          // review.json
-let A = {items:{}, questions:{}, venues:{}};   // answers in progress
+let R = null;
+let A = {items:{}, questions:{}, venues:{}};
 const draftKey = () => `lmjy-review-${R.week}`;
 const saveDraft = () => { store.set(draftKey(), JSON.stringify(A)); bar(); };
 function say(text){ const m = document.getElementById("msg"); m.textContent = text || ""; m.hidden = !text; }
 
-// ------------------------------------------------------------------ loading
 async function gh(path, opts = {}){
   const token = store.get("lmjy-token");
   const r = await fetch(API + path, {...opts, headers: {"Accept":"application/vnd.github.raw+json",
@@ -140,18 +136,14 @@ function start(){
   render();
 }
 
-// ------------------------------------------------------------------ numbers
 function stats(){
-  // Each week's numbers are the ones the Monday run recorded, before any
-  // review: what resolved on its own that week. Later rebuilds don't change
-  // them. "Waiting now" is what is still left for you after your answers.
   const weeks = [...new Set(R.history.map(r => r.week))].sort().slice(-6);
   if (!weeks.includes(R.week)) weeks.push(R.week);
   const by = {};
   for (const r of R.history) (by[r.source] ||= {})[r.week] = r;
   const now = Object.fromEntries(R.now.map(r => [r.source, r]));
   for (const s of Object.keys(now)) (by[s] ||= {});
-  const rec = s => by[s][R.week] || now[s];   // a week the Monday run didn't record: the current numbers
+  const rec = s => by[s][R.week] || now[s];
   const pct = (a,b) => b ? Math.round(100*a/b) + "%" : "–";
   const sources = Object.keys(by).sort((a,b) => (a==="All"?-1:b==="All"?1:0) ||
     ((rec(b)||{}).z||0) - ((rec(a)||{}).z||0) || a.localeCompare(b));
@@ -173,7 +165,6 @@ function stats(){
   return h + `</tbody></table></div><p class="note">All events, Auto resolved, Manual review, and Venues are the numbers from this week's Monday run, before any review; they stay as they were all week. Waiting now is what is still left for you. The columns on the right are the auto resolved share in earlier weeks.</p>`;
 }
 
-// ------------------------------------------------------------------ questions
 function sideHtml(v, label){
   const dates = v.is_recurring ? `${esc(v.recurrence_text || "")} (${(v.dates||[]).slice(0,4).map(shortDay).join(", ")}${(v.dates||[]).length>4?"…":""})`
     : esc(shortDay((v.dates||[])[0] || "")) + (v.date_end ? " to " + esc(shortDay(v.date_end)) : "");
@@ -193,7 +184,6 @@ function questions(){
   }).join("");
 }
 
-// ------------------------------------------------------------------ listings
 const isVP = it => it.kind === "vp";
 function original(it){
   return {title: it.title || "", description: it.description || "",
@@ -205,8 +195,6 @@ function original(it){
 }
 function seriesish(it){ return it.is_recurring || "dates" in it.flags; }
 function prefilled(it){
-  // What the boxes start with: the reading, then each suggestion for a
-  // flagged field on top.
   const v = original(it), s = it.suggest || {};
   for (const [f, x] of Object.entries(s)){
     if (f === "venue"){
@@ -218,16 +206,11 @@ function prefilled(it){
       v[f] = f === "dates" ? x.value.map(md).join(", ") : x.value;
     }
   }
-  // A bare wording ("the school cafeteria") names no particular place: its
-  // venue is answered for this one listing and never saved as a wording.
   if (it.bare_wording) v.scope = "listing";
   if (!v.scope) v.scope = isVP(it) ? "all" : "bulletin";
   return v;
 }
 const state = it => (A.items[it.lid] ||= {action:null, v: prefilled(it), parts:null});
-// What the venue list shows and searches, short enough to read in the box:
-// the parish first (so typing "Pio" lists that parish's venues together), then
-// the venue's name and town. The full address shows under the box once picked.
 const townOf = a => { const m = (a||"").match(/,\s*([^,]+?),\s*PA\b/); return m ? m[1].trim() : ""; };
 const venueText = v => {
   const t = townOf(v.address), p = v.parish && v.parish !== "None" ? v.parish.replace(/\s+Parish$/, "") : "";
@@ -303,8 +286,6 @@ function itemHtml(it){
   return h + `<div class="err" data-err></div></div></div>`;
 }
 function listings(){
-  // Every listing with a question, from every source (decided 10/19: no
-  // separate places section). Listings held only by a same-event question wait for it.
   const items = R.items.filter(it => Object.keys(it.flags).length);
   if (!items.length) return `<p class="muted">None this week.</p>`;
   const bySource = {};
@@ -314,8 +295,6 @@ function listings(){
     bySource[s].sort((a,b) => a.title.localeCompare(b.title)).map(itemHtml).join("")).join("");
 }
 
-// Claude's note when a printed place looks too vague to save as a wording.
-// Only a note: the choice stays Mick's.
 function vagueNote(g){
   if (!g || !g.verdict || g.verdict === "ok") return "";
   const head = g.verdict === "too_vague" ? "Claude: this wording looks too vague to save"
@@ -323,7 +302,6 @@ function vagueNote(g){
   return `<div class="small vague">${head}${g.why ? " — " + esc(g.why) : ""}</div>`;
 }
 
-// ------------------------------------------------------------------ page
 function render(){
   VENUES = Object.fromEntries(R.venues.map(v => [v.id, v]));
   VENUE_BY_LABEL = Object.fromEntries(R.venues.map(v => [venueText(v), v.id]));
@@ -394,7 +372,6 @@ document.addEventListener("change", e => {
   }
 });
 
-// ------------------------------------------------------------------ answers
 const TIME_RE = /^(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s*m?\.?$/i;
 function readTime(s){
   s = (s || "").trim(); if (!s || /^none$/i.test(s)) return "none";
